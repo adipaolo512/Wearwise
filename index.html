@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wearwise — Weather + Your Day</title>
+<style>
+:root{--ink:#17202b;--muted:#697384;--bg:#f4f6f8;--card:#fff;--line:#e5e8ed;--accent:#1c2531;--soft:#eef2f6;--blue:#eaf3ff;--green:#eaf7ef;--amber:#fff4df}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#eef3fa,#f7f7f8 50%,#f4f6f8);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+.app{max-width:540px;margin:auto;padding:20px 17px 44px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}.brand{font-size:23px;font-weight:800;letter-spacing:-.7px}.brand span{font-weight:400;color:#87909c}.button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:13px;padding:10px 13px;font-weight:700}
+.card{background:#fff;border:1px solid var(--line);border-radius:24px;padding:20px;box-shadow:0 10px 35px #1823340a;margin-bottom:14px}
+.muted{color:var(--muted)}.tiny{font-size:12px}.location{font-size:14px}.temp{font-size:64px;line-height:1;font-weight:300;letter-spacing:-5px;margin:13px 0 3px}.condition{font-weight:750}.range{font-size:13px;color:var(--muted);margin-top:5px}
+.verdict{background:#f1f3f6;border-radius:17px;padding:15px;margin-top:18px}.verdict b{font-size:18px}.verdict p{font-size:13px;color:var(--muted);line-height:1.45;margin:5px 0 0}
+h2{font-size:17px;margin:0 0 12px}.activity{border:1px solid var(--line);border-radius:17px;padding:15px;margin:9px 0;background:#fff}.activity-head{display:flex;justify-content:space-between;align-items:center}.activity-title{font-weight:800}.remove{background:none;border:0;color:#9b3030;font-weight:700}.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:11px}.fields input,.fields select{width:100%;padding:11px;border:1px solid var(--line);border-radius:11px;background:#fff;font:inherit}.full{grid-column:1/-1}
+.add{width:100%;background:#fff;color:var(--ink);border:1px dashed #b9c0ca;border-radius:14px;padding:12px;font-weight:750;margin-top:4px}
+.primary{width:100%;padding:14px;border-radius:15px;background:var(--accent);color:#fff;border:0;font-weight:800;font-size:15px;margin-top:10px}
+.timeline{display:grid;gap:10px}.slot{background:#f7f8fa;border-radius:17px;padding:15px;border:1px solid var(--line)}.slot-top{display:flex;justify-content:space-between}.slot h3{margin:0;font-size:15px}.slot p{margin:6px 0 0;color:var(--muted);font-size:13px;line-height:1.4}.tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}.tag{background:#fff;border:1px solid var(--line);padding:7px 9px;border-radius:999px;font-size:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.mini{border:1px solid var(--line);border-radius:16px;padding:14px}.emoji{font-size:22px}.label{font-size:11px;color:var(--muted);margin-top:7px}.value{font-weight:800;margin-top:3px}
+.callout{background:#18212c;color:#fff;border-radius:21px;padding:18px}.callout p{color:#cbd1da;font-size:13px;line-height:1.45;margin:6px 0 0}.pill{display:inline-block;background:#303a47;border-radius:999px;padding:7px 9px;font-size:12px;margin:8px 5px 0 0}
+.loading{text-align:center;padding:50px;color:var(--muted)}.error{background:#fff0f0;color:#9a3030;padding:14px;border-radius:14px}
+@media(min-width:700px){body{padding:25px}}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="top"><div class="brand">wearwise <span>for your day</span></div><button class="button" id="locBtn">⌖ Location</button></div>
+<div id="content" class="loading">Getting your weather…</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let weather=null, city="Your location";
+let activities=[
+ {name:"Work",start:"09:00",end:"17:00",type:"work",notes:""},
+ {name:"Bike ride",start:"18:00",end:"20:00",type:"bike",notes:""}
+];
+
+function codeName(c){if(c===0)return"Clear skies";if([1,2,3].includes(c))return"Partly cloudy";if([45,48].includes(c))return"Foggy";if([51,53,55,56,57].includes(c))return"Drizzle";if([61,63,65,80,81,82].includes(c))return"Rainy";if([71,73,75,77,85,86].includes(c))return"Snowy";if([95,96,99].includes(c))return"Thunderstorms";return"Mixed conditions"}
+function activityAdvice(a,c){
+ const t=c.apparent_temperature, rain=c.precipitation_probability_max[0]||0, wind=c.wind_speed_10m;
+ const base=t<45?"warm layers":t<60?"a jacket/light layer":t<75?"a light layer":"lightweight clothing";
+ if(a.type==="work")return {title:"Work",why:`Keep it polished and comfortable for ${a.start}–${a.end}. Choose ${base}.`,tags:["Professional layer","Comfortable shoes","Easy-to-remove layer"]};
+ if(a.type==="bike")return {title:"Bike ride",why:`For cycling ${a.start}–${a.end}, prioritize breathable layers and movement. ${wind>=15?"Wind may make it feel cooler.":""} ${rain>=40?"Rain is possible, so consider water resistance.":""}`,tags:["Breathable top","Flexible bottoms","Sneakers/cycling shoes",wind>=15?"Wind layer":"Light layer"]};
+ if(a.type==="dinner")return {title:"Dinner / going out",why:`Dress up while keeping the weather in mind. Think ${base} with a polished outer layer if needed.`,tags:["Polished outfit","Comfortable shoes","Light outer layer"]};
+ if(a.type==="outdoor")return {title:"Outdoor time",why:`You'll be outside, so account for ${base}, wind and precipitation.`,tags:["Weather-ready layer",rain>=40?"Umbrella":"Sunglasses",c.uv_index_max?.[0]>=3?"SPF":"Light layer"]};
+ return {title:a.name||"Activity",why:`Plan around the ${base} conditions during this time.`,tags:["Comfortable base","Weather-ready layer"]};
+}
+function outfitForDay(c){
+ const t=c.apparent_temperature, rain=c.precipitation_probability_max[0]||0, wind=c.wind_speed_10m;
+ let top=t<60?"Long-sleeve top":t<78?"Short-sleeve top":"Lightweight breathable top";
+ let outer=t<55?"Coat/jacket":t<68?"Light jacket":wind>=18?"Windbreaker":"No outer layer needed";
+ let bottom=t>=82?"Shorts/skirt or very light pants":"Jeans/trousers or skirt";
+ let shoes=rain>=60?"Water-resistant shoes":"Sneakers/flats";
+ return {top,outer,bottom,shoes};
+}
+function render(){
+ if(!weather)return;
+ const c=weather.current,d=weather.daily, rain=d.precipitation_probability_max[0]||0,uv=d.uv_index_max[0]||0;
+ const feel=Math.round(c.apparent_temperature), t=Math.round(c.temperature_2m);
+ const overall=feel<48?"Cold — layer up":feel<60?"Cool — bring a layer":feel<75?"Mild — easy layers":feel<86?"Warm — keep it light":"Hot — keep it breathable";
+ const outfit=outfitForDay(c);
+ $("content").className="";
+ $("content").innerHTML=`
+ <section class="card"><div class="location">${city}</div><div class="tiny muted">${new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})}</div>
+ <div class="temp">${t}°</div><div class="condition">${codeName(c.weather_code)}</div><div class="range">High ${Math.round(d.temperature_2m_max[0])}° · Low ${Math.round(d.temperature_2m_min[0])}° · Feels like ${feel}°</div>
+ <div class="verdict"><b>✨ ${overall}</b><p>${rain>=40?rain+"% chance of precipitation today. ":"Little chance of rain. "}${uv>=3?"UV reaches "+Math.round(uv)+" — sunscreen recommended.":"UV is low."}</p></div></section>
+ <section class="card"><h2>What are you doing today?</h2><div id="activities"></div><button class="add" id="add">＋ Add an activity</button><button class="primary" id="update">Update my outfit</button></section>
+ <section class="card"><h2>Your day, styled around the weather</h2><div class="timeline">${activities.map(a=>{const x=activityAdvice(a,c);return `<div class="slot"><div class="slot-top"><h3>${x.title} · ${a.start}–${a.end}</h3><button class="remove" data-i="${activities.indexOf(a)}">Remove</button></div><p>${x.why}</p><div class="tags">${x.tags.map(z=>`<span class="tag">${z}</span>`).join("")}</div></div>`}).join("")}</div></section>
+ <section class="card"><h2>Your all-day base outfit</h2><div class="grid">
+ <div class="mini"><div class="emoji">👕</div><div class="label">Top</div><div class="value">${outfit.top}</div></div>
+ <div class="mini"><div class="emoji">🧥</div><div class="label">Outer layer</div><div class="value">${outfit.outer}</div></div>
+ <div class="mini"><div class="emoji">👖</div><div class="label">Bottom</div><div class="value">${outfit.bottom}</div></div>
+ <div class="mini"><div class="emoji">👟</div><div class="label">Shoes</div><div class="value">${outfit.shoes}</div></div>
+ </div></section>
+ <section class="callout"><b>💡 Smart layer strategy</b><p>Because your day has multiple activities, Wearwise recommends building an outfit that works for work first, then adding/removing a layer for your bike ride.</p><span class="pill">Work 9–5</span><span class="pill">Bike 6–8</span><span class="pill">${rain>=40?"Pack umbrella":"No umbrella"}</span></section>
+ <p class="tiny muted" style="margin-top:16px">Prototype weather guidance is based on current forecast data. A production app would use hourly conditions for each activity's exact time.</p>`;
+ const box=$("activities");
+ activities.forEach((a,i)=>{
+   const el=document.createElement("div");el.className="activity";
+   el.innerHTML=`<div class="activity-head"><div class="activity-title">${a.name||"Activity"}</div></div><div class="fields">
+   <input class="full" data-i="${i}" data-k="name" value="${a.name}" placeholder="What are you doing?">
+   <input type="time" data-i="${i}" data-k="start" value="${a.start}"><input type="time" data-i="${i}" data-k="end" value="${a.end}">
+   <select class="full" data-i="${i}" data-k="type"><option value="work">Work / school</option><option value="bike">Bike / exercise</option><option value="dinner">Dinner / going out</option><option value="outdoor">Outdoor activity</option><option value="other">Other</option></select>
+   </div>`;box.appendChild(el);el.querySelector("select").value=a.type;
+ });
+ box.querySelectorAll("input,select").forEach(el=>el.onchange=e=>activities[+el.dataset.i][el.dataset.k]=el.value);
+ $("add").onclick=()=>{activities.push({name:"New activity",start:"12:00",end:"13:00",type:"other"});render()};
+ $("update").onclick=()=>render();
+ document.querySelectorAll(".remove").forEach(b=>b.onclick=()=>{activities.splice(+b.dataset.i,1);render()});
+}
+async function reverse(lat,lon){try{let x=await fetch(`https://geocoding-api.open-meteo.com/v1/reverse?latitude=${lat}&longitude=${lon}&count=1`).then(r=>r.json());return x.results?.[0]?.name||"Your location"}catch{return"Your location"}}
+async function locate(){
+ $("content").className="loading";$("content").textContent="Getting your weather…";
+ navigator.geolocation.getCurrentPosition(async p=>{
+   city=await reverse(p.coords.latitude,p.coords.longitude);
+   const u=`https://api.open-meteo.com/v1/forecast?latitude=${p.coords.latitude}&longitude=${p.coords.longitude}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`;
+   weather=await fetch(u).then(r=>r.json());render();
+ },()=>{$("content").innerHTML='<div class="error">Location access was blocked. Please allow location access and refresh.</div>'});
+}
+$("locBtn").onclick=locate;locate();
+</script>
+</body>
+</html>
